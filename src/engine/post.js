@@ -1,0 +1,34 @@
+// Post effects: bloom, tone curve, colour grade, night vision, dissolve and feed looks.
+import { FSQ } from './gl.js';
+export const RBLUR = `in vec2 vUv; uniform sampler2D uT; uniform vec2 uD; layout(location=0) out vec4 o; void main(){ vec3 c=texture(uT,vUv).rgb*.16; float W=.16; for(int i=1;i<=6;i++){ float w=exp(-float(i*i)*.075)*.15; vec2 d=uD*float(i); c+=min(texture(uT,clamp(vUv+d,.002,.998)).rgb,vec3(14.))*w; c+=min(texture(uT,clamp(vUv-d,.002,.998)).rgb,vec3(14.))*w; W+=2.*w; } o=vec4(c/W,1.); }`;
+const DOWN = `in vec2 vUv; uniform sampler2D uT; uniform vec2 uPx; uniform float uFirst; layout(location=0) out vec4 o; vec3 k(vec2 u){ vec3 c=min(texture(uT,u).rgb,vec3(40.)); if(uFirst>.5){ float l=max(c.r,max(c.g,c.b)); c*=1./(1.+l*.12); } return c; } void main(){ vec3 c=k(vUv)*4.; c+=k(vUv+uPx*vec2(-1.,-1.)); c+=k(vUv+uPx*vec2(1.,-1.)); c+=k(vUv+uPx*vec2(-1.,1.)); c+=k(vUv+uPx*vec2(1.,1.)); o=vec4(c/8.,1.); }`;
+const UP = `in vec2 vUv; uniform sampler2D uT; uniform vec2 uPx; uniform float uK; layout(location=0) out vec4 o; void main(){ vec3 c=texture(uT,vUv).rgb*2.; c+=texture(uT,vUv+uPx*vec2(-1.,0.)).rgb+texture(uT,vUv+uPx*vec2(1.,0.)).rgb+texture(uT,vUv+uPx*vec2(0.,-1.)).rgb+texture(uT,vUv+uPx*vec2(0.,1.)).rgb; o=vec4(c/6.*uK,1.); }`;
+const COMP = `
+in vec2 vUv; uniform sampler2D uT, uB, uB2; uniform vec2 uPx; uniform float uTime, uNV, uExp, uVig, uFade, uBlur, uMono, uGrain, uDesat, uFeed; uniform vec3 uFadeC, uTint; layout(location=0) out vec4 o;
+float h(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
+vec3 curve(vec3 x){ x=max(vec3(0.),x); return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+void main(){ vec2 uv=vUv; vec2 q=uv-.5; float r2=dot(q,q); 
+ if(uNV>0.) uv=.5+q*(1.-uNV*.012*(1.-r2*2.));
+ if(uFeed>0.) uv=.5+q*(1.+uFeed*(r2*.34-.075));
+ vec3 c;
+#ifdef FXAA
+ { vec3 m=texture(uT,uv).rgb; vec3 L=vec3(.3,.55,.15); float lm=dot(m/(1.+m),L); vec3 a=texture(uT,uv+uPx*vec2(-.75,-.75)).rgb,b=texture(uT,uv+uPx*vec2(.75,-.75)).rgb,d=texture(uT,uv+uPx*vec2(-.75,.75)).rgb,e=texture(uT,uv+uPx*vec2(.75,.75)).rgb; float la=dot(a/(1.+a),L),lb=dot(b/(1.+b),L),ld=dot(d/(1.+d),L),le=dot(e/(1.+e),L); float mn=min(lm,min(min(la,lb),min(ld,le))),mx=max(lm,max(max(la,lb),max(ld,le))); if(mx-mn<max(.02,mx*.12)) c=m; else { vec2 dr=vec2(-((la+lb)-(ld+le)),(la+ld)-(lb+le)); float rc=max((la+lb+ld+le)*.03,.0078); dr=clamp(dr/(min(abs(dr.x),abs(dr.y))+rc),-6.,6.)*uPx; vec3 A=.5*(texture(uT,uv+dr*(-1./6.)).rgb+texture(uT,uv+dr*(1./6.)).rgb); vec3 B=A*.5+.25*(texture(uT,uv-dr*.5).rgb+texture(uT,uv+dr*.5).rgb); float lB=dot(B/(1.+B),L); c=(lB<mn||lB>mx)?A:B; } }
+#else
+ c=texture(uT,uv).rgb;
+#endif
+ vec3 b=texture(uB,uv).rgb; if(uBlur>0.) c=mix(c,texture(uB2,uv).rgb,uBlur); 
+ float g=h(gl_FragCoord.xy+fract(uTime*7.13)*517.)-.5;
+ if(uNV>0.){ float l=dot(c,vec3(.32,.5,.18)); float bl=dot(b,vec3(.32,.5,.18)); float e=1.-exp(-(l*22.+pow(l,.5)*1.05)); e=e*.80+min(1.6,bl*2.1)*.55; e+=g*.085*(1.15-e*.6); float line=.985+.015*sin(gl_FragCoord.y*2.2); e*=line*(1.-r2*.55); e=max(0.,e-.012); vec3 nv=mix(vec3(.008,.030,.018),vec3(.24,.80,.47),smoothstep(0.,.75,e)); nv=mix(nv,vec3(.84,1.,.90),smoothstep(.62,1.25,e)); nv*=.12+e*1.02; 
+  c=c*uExp+b*.10; c=curve(c); c=pow(c,vec3(1./2.2)); c=mix(c,pow(clamp(nv,0.,1.),vec3(1./1.55)),uNV); o=vec4(mix(c,uFadeC,uFade),1.); return; }
+ c=c+b*.085; c*=uExp*uTint; c*=1.-uVig*smoothstep(.12,.62,r2); 
+ float l0=dot(c,vec3(.3,.55,.15)); c=mix(vec3(l0),c,1.08-uDesat); c+=vec3(-.0010,.0002,.0022)*(1.-smoothstep(0.,.10,l0)); 
+ c=curve(c); c=pow(max(c,0.),vec3(1./2.2)); float l=dot(c,vec3(.3,.55,.15)); c=mix(c,c*c*(3.-2.*c),.14); c+=vec3(.006,.012,.026)*(1.-smoothstep(0.,.45,l)); 
+ if(uMono>0.){ float m=smoothstep(.02,.86,l*1.25); m=clamp(m+g*.16,0.,1.); c=mix(c,vec3(m)*vec3(1.,.985,.95),uMono); }
+ if(uFeed>0.){ float m=smoothstep(.0,1.,l*1.12); c=mix(c,mix(vec3(m)*vec3(1.05,.98,.88),c*1.1,.62),uFeed*.75); c*=1.-uFeed*smoothstep(.12,.40,r2*vec2(1.,1.).x)*.95; }
+ c+=g*uGrain*(1.-l*.6); c=mix(c,uFadeC,uFade); o=vec4(c,1.); }`;
+function chainDown(R, src) { const g = R.g, gl = g.gl; gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); g.use(g.program('down', FSQ, DOWN)); let t = src; R.chain.forEach((d, i) => { g.bind(d); g.tex('uT', t); g.set('uPx', [1 / t.w, 1 / t.h]); g.set('uFirst', i === 0 ? 1 : 0); g.fullscreen(); t = d.tex; }); }
+function chainUp(R, k) { const g = R.g, gl = g.gl; g.use(g.program('up', FSQ, UP)); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = R.chain.length - 1; i > 0; i--) { const s = R.chain[i], d = R.chain[i - 1]; g.bind(d); g.tex('uT', s.tex); g.set('uPx', [1 / s.w, 1 / s.h]); g.set('uK', k); g.fullscreen(); } gl.disable(gl.BLEND); }
+export function blurChain(R, src) { chainDown(R, src); const g = R.g, gl = g.gl; g.use(g.program('up', FSQ, UP)); for (let i = Math.min(3, R.chain.length - 1); i > 0; i--) { const s = R.chain[i], d = R.chain[i - 1]; g.bind(d); g.tex('uT', s.tex); g.set('uPx', [1 / s.w, 1 / s.h]); g.set('uK', 1); g.fullscreen(); } gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); }
+export function fill(R, k) { const g = R.g, gl = g.gl; gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); g.use(g.program('fill', FSQ, 'in vec2 vUv; uniform sampler2D uT; uniform float uK; layout(location=0) out vec4 o; void main(){ o=vec4(texture(uT,vUv).rgb,uK); }')); g.tex('uT', R.chain[0].tex); g.set('uK', k); g.fullscreen(); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); }
+export function bloom(R) { chainDown(R, R.main.tex); if (!R.blurCopy || R.blurCopy.w !== R.chain[2].w) { if (R.blurCopy) R.g.freeTarget(R.blurCopy); R.blurCopy = R.g.target(R.chain[2].w, R.chain[2].h, {}); } if (R.needBlur) { const gl = R.g.gl; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, R.chain[2].fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, R.blurCopy.fb); gl.blitFramebuffer(0, 0, R.chain[2].w, R.chain[2].h, 0, 0, R.blurCopy.w, R.blurCopy.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); } chainUp(R, .78); }
+export function composite(R, p) { const g = R.g, gl = g.gl; g.bind(null); gl.viewport(0, 0, R.canvas.width, R.canvas.height); g.use(g.program('comp', FSQ, COMP, { FXAA: !R.main.ms })); g.tex('uT', R.main.tex); g.tex('uB', R.chain[0].tex); g.tex('uB2', R.blurCopy.tex); g.set('uPx', [1 / R.size[0], 1 / R.size[1]]); g.set('uTime', R.time % 97); g.set('uNV', p.nv || 0); g.set('uExp', p.exposure ?? 1); g.set('uVig', p.vig ?? .55); g.set('uFade', p.fade || 0); g.set('uFadeC', p.fadeC || [0, 0, 0]); g.set('uBlur', p.blur || 0); g.set('uMono', p.mono || 0); g.set('uGrain', p.grain ?? .035); g.set('uDesat', p.desat || 0); g.set('uFeed', p.feed || 0); g.set('uTint', p.tint || [1, 1, 1]); g.fullscreen(); R.needBlur = (p.blur || 0) > 0; gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); }
