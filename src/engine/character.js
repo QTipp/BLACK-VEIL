@@ -90,6 +90,8 @@ export class CharModel {
 export class Character {
   constructor(model) { this.m = model; this.pose = new Pose(); this.root = { p: [0, 0, 0], yaw: 0, q: null }; this.mat = new Float32Array(NB * 12); this.wq = Array.from({ length: NB }, () => [0, 0, 0, 1]); this.wp = Array.from({ length: NB }, () => [0, 0, 0]); this.light = { lights: [], amb: [.02, .03, .05], ambDir: [0, 1, 0] }; this.zone = -1; this.wet = 0; this.rim = 1; this.weave = 1; this.hidden = false; this.ghost = 0; this.indoor = 0; this.keyG = null; this.keyK = 0; this.lodBias = 0; this.emisK = 1; }
   update() { skinMatrices(this.m.sk, this.pose, this.root, this.mat, this.wq, this.wp); this.c = [this.wp[0][0], this.wp[0][1] - .05, this.wp[0][2]]; }
+  // a head worn by this body: shares its pose, matrices and light
+  wear(model) { const h = new Character(model); h.body = this; h.pose = this.pose; h.root = this.root; h.mat = this.mat; h.wq = this.wq; h.wp = this.wp; Object.defineProperties(h, Object.fromEntries(['light', 'zone', 'wet', 'rim', 'hidden', 'ghost', 'indoor', 'keyG', 'keyK', 'c', 'lodBias'].map(k => [k, { get: () => this[k], set() {} }]))); h.update = () => {}; this.head = h; return h; }
   bone(name) { const i = B[name]; return { p: this.wp[i], q: this.wq[i] }; }
   attach(name, offP, offQ, s = 1) { const b = this.bone(name); return m4.trs(v3.add(b.p, quat.rot(b.q, offP)), quat.mul(b.q, offQ), s); }
   vis(fr) { return !fr.some(p => p[0] * this.c[0] + p[1] * this.c[1] + p[2] * this.c[2] + p[3] < -1.25); }
