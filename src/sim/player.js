@@ -19,7 +19,7 @@ export class Player {
     const m = clamp(Math.hypot(inp.mx, inp.my)), cf = fwd(inp.camYaw), cr = rightOf(inp.camYaw); let wx = 0, wz = 0; if (m > .08) { wx = (cf[0] * inp.my + cr[0] * inp.mx) / Math.max(m, .001); wz = (cf[1] * inp.my + cr[1] * inp.mx) / Math.max(m, .001); } const want = [wx, wz];
     switch (this.state) {
       case 'move': this.move(dt, m, want, inp); break; case 'cover': this.coverStep(dt, m, want, inp); break; case 'ladder': this.ladder(dt, m, inp); break; case 'vault': this.vaulting(dt); break;
-      case 'drag': case 'carry': this.haul(dt, m, want); break; case 'takedown': case 'pickup': case 'hide': case 'interact': case 'use': case 'throw': case 'drop': case 'extract': this.timed(dt, m); break; case 'feed': this.v = [0, 0]; this.speed = 0; if (m > .75 && this.t > .5) S.closeFeed(); break; case 'dead': this.v = [0, 0]; this.speed = 0; break;
+      case 'drag': case 'carry': this.haul(dt, m, want); break; case 'takedown': case 'pickup': case 'hide': case 'interact': case 'use': case 'throw': case 'drop': case 'extract': this.timed(dt, m); break; case 'feed': this.v = [0, 0]; this.speed = 0; if (m > .75 && this.t > .5) S.closeFeed(); break; case 'dead': case 'inside': this.v = [0, 0]; this.speed = 0; break;
     }
     this.still = this.speed < .15 ? this.still + dt : 0;
   }
