@@ -7,7 +7,7 @@ float sat(float x){ return clamp(x,0.,1.); }
 float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*.1031); p3 += dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
 vec2 hash22(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); p3 += dot(p3,p3.yzx+33.33); return fract((p3.xx+p3.yz)*p3.zy); }
 float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash12(i),hash12(i+vec2(1,0)),f.x),mix(hash12(i+vec2(0,1)),hash12(i+vec2(1,1)),f.x),f.y); }
-vec3 applyFog(vec3 c, vec3 p, float indoor){ vec3 d=p-uCam; float l=length(d); vec4 F=mix(uFog,uFogIn,indoor); float h=exp(-max(0.,(p.y+uCam.y)*.5)*.05); float a=1.-exp(-l*F.a*h); float glow = pow(sat(dot(d/max(l,.001), vec3(.62,.62,-.48))),4.); return mix(c, F.rgb*(1.+glow*1.2*(1.-indoor)) + uFlash*.18*(1.-indoor), a); }
+vec3 applyFog(vec3 c, vec3 p, float indoor){ c=mix(c,vec3(0.),isnan(c)); c=clamp(c,vec3(0.),vec3(48.)); vec3 d=p-uCam; float l=length(d); vec4 F=mix(uFog,uFogIn,indoor); float h=exp(-max(0.,(p.y+uCam.y)*.5)*.05); float a=1.-exp(-l*F.a*h); float glow = pow(sat(dot(d/max(l,.001), vec3(.62,.62,-.48))),4.); return mix(c, F.rgb*(1.+glow*1.2*(1.-indoor)) + uFlash*.18*(1.-indoor), a); }
 float ggx(float nh, float r){ float a=r*r, a2=a*a, d=nh*nh*(a2-1.)+1.; return a2/(PI*d*d+1e-5); }
 `;
 // ---- live spot lights (torches, muzzle flash) with two shadowed slots
@@ -212,15 +212,15 @@ void main(){
 // ---- sky ------------------------------------------------------------------------------------------------------------
 export const SKY_VS = `uniform mat4 uIVP; out vec3 vDir; uniform vec3 uCam; void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.; vec4 a=uIVP*vec4(p,1.,1.); vDir=a.xyz/a.w-uCam; gl_Position=vec4(p,1.,1.); }`;
 export const SKY_FS = `
-in vec3 vDir; uniform sampler2D uSky; uniform vec4 uSkyMap; uniform float uTime, uSkyYaw; uniform vec3 uFlash; uniform vec3 uSkyMul; uniform float uSkyLod; uniform vec4 uSkyGlow; uniform vec2 uSkyGlowR; layout(location=0) out vec4 o;
+in vec3 vDir; uniform sampler2D uSky; uniform vec4 uSkyMap; uniform float uTime, uSkyYaw; uniform vec3 uFlash; uniform vec3 uSkyMul; uniform float uSkyLod; uniform vec4 uSkyGlow; uniform vec2 uSkyGlowR; uniform vec3 uDawn; layout(location=0) out vec4 o;
 #ifdef CITY
 uniform sampler2D uT; uniform vec4 uCityMap; uniform float uCityMul;
 #endif
 void main(){ vec3 d=normalize(vDir); float az=atan(d.x,-d.z)+uSkyYaw; float el=asin(clamp(d.y,-1.,1.)); float a2=az+uTime*.0012*smoothstep(.02,.35,el); vec2 uv=vec2(a2/6.2831853+.5, 1.-(el-uSkyMap.x)/(uSkyMap.y-uSkyMap.x)); vec2 dx=dFdx(uv), dy=dFdy(uv); if(abs(dx.x)>.5) dx.x=0.; if(abs(dy.x)>.5) dy.x=0.; vec4 c=textureGrad(uSky,vec2(uv.x,clamp(uv.y,0.002,.998)),dx*uSkyLod,dy*uSkyLod); vec3 k=c.rgb*c.rgb*uSkyMap.z; float sky=smoothstep(.02,.16,el); if(uSkyGlow.w>0.){ float da=az-uSkyGlow.x; da-=6.2831853*floor(da/6.2831853+.5); vec2 q=vec2(da,el-uSkyGlow.y)/uSkyGlowR; float m=exp(-dot(q,q)); float l=dot(c.rgb,vec3(.3,.4,.3)); k*=1.+uSkyGlow.w*m*(.16+pow(l*1.9,2.4)*2.6); k+=vec3(.030,.044,.066)*m*uSkyGlow.w*l; } k*=uSkyMul; k+=uFlash*sky*(.25+k*6.)*(.4+.6*smoothstep(.2,.9,sin(az*3.+1.)*.5+.5));
 #ifdef CITY
- float ca=az; ca=ca>3.14159265?ca-6.2831853:(ca<-3.14159265?ca+6.2831853:ca); vec2 cu=vec2((ca-uCityMap.x)/(uCityMap.y-uCityMap.x),(uCityMap.w-el)/(uCityMap.w-uCityMap.z)); if(cu.x>.0&&cu.x<1.&&cu.y>.0){ vec2 q=vec2(uCityMap.y-uCityMap.x,uCityMap.w-uCityMap.z); vec2 gx=dx*vec2(6.2831853,uSkyMap.y-uSkyMap.x)/q, gy=dy*vec2(6.2831853,uSkyMap.y-uSkyMap.x)/q; vec4 t=textureGrad(uT,vec2(cu.x,min(cu.y,.995)),gx*uSkyLod*.8,gy*uSkyLod*.8); vec3 cc=t.rgb*t.rgb*2.*uCityMul; float e=smoothstep(0.,.03,cu.x)*smoothstep(1.,.97,cu.x); k=mix(k,cc+uFlash*.05,t.a*e); } 
+ float ca=az; ca=ca>3.14159265?ca-6.2831853:(ca<-3.14159265?ca+6.2831853:ca); vec2 cu=vec2((ca-uCityMap.x)/(uCityMap.y-uCityMap.x),(uCityMap.w-el)/(uCityMap.w-uCityMap.z)); if(cu.x>.0&&cu.x<1.&&cu.y>.0){ vec2 q=vec2(uCityMap.y-uCityMap.x,uCityMap.w-uCityMap.z); vec2 gx=dx*vec2(6.2831853,uSkyMap.y-uSkyMap.x)/q, gy=dy*vec2(6.2831853,uSkyMap.y-uSkyMap.x)/q; vec4 t=textureGrad(uT,vec2(cu.x,min(cu.y,.995)),gx*uSkyLod*.8,gy*uSkyLod*.8); vec3 cc=t.rgb*t.rgb*2.*uCityMul; float e=smoothstep(0.,.03,cu.x)*smoothstep(1.,.97,cu.x); k=mix(k,cc+uFlash*.05,t.a*e); } if(el<uCityMap.z+.03) k=mix(k,vec3(.0045,.0065,.0095)*(1.+uFlash*3.),smoothstep(uCityMap.z+.03,uCityMap.z-.015,el)); 
 #endif
- if(el<0.) k*=1.; o=vec4(k,1.); }`;
+ if(uDawn.r>0.){ float h=exp(-max(el,0.)*7.5)*(.55+.45*cos(az-1.15)); float l=dot(c.rgb,vec3(.3,.4,.3)); k+=uDawn*h*(.10+1.15*l)+vec3(.16,.11,.17)*uDawn.r*l*.5; } o=vec4(k,1.); }`;
 // ---- glass -------------------------------------------------------------------------------------------------------------
 export const GLASS_FS = COMMON + SPOTS + `
 in vec3 vP; in vec3 vN; in vec4 vT; in vec3 vUv; in vec4 vTint; in float vFloor; in vec3 vL; in vec3 vD; in float vWet; uniform samplerCube uEnv; uniform float uIndoor, uRain; layout(location=0) out vec4 o;

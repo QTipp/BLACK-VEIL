@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf8><style>html,body{margin:0;background:#000}canvas{display:block}</style><canvas id=c></canvas><script type=module>
+import { Kit } from '/src/game/kit.js'; import { MissionView } from '/src/game/missionview.js'; import { Sim } from '/src/sim/sim.js'; import { mission } from '/src/missions/m01/mission.js'; import * as layout from '/src/missions/m01/layout.js';
+const P=new URLSearchParams(location.search), W=+P.get('w')||1280, H=+P.get('h')||592;
+try{ const kit=new Kit(document.getElementById('c'),P.get('q')||'high','/assets/'); kit.R.q.scale=1; if(P.get('q')!=='low') kit.R.q.msaa=4; kit.R.resize(W,H,1); await kit.load(); kit.captureEnv(); window.kit=kit;
+ window.start=(o={})=>{ const sim=new Sim({world:kit.world,mission,diff:o.diff||'operative',seed:3}); window.sim=sim; window.view=new MissionView(kit,sim,layout,{reduced:false}); };
+ window.run=(sec,inp={},look)=>{ const dt=1/60; const n=Math.round(sec*60); for(let i=0;i<n;i++){ if(look) view.look(look[0]/n,look[1]/n); sim.step(dt,{mx:inp.mx||0,my:inp.my||0,camYaw:inp.yaw??view.cam.yaw}); for(const e of sim.drain()) view.on(e); if(i>n-40||i%6===0) view.update(i>n-40?dt:dt*6,i>n-40?dt:dt*6); } };
+ window.put=(x,y,z,yaw,o={})=>{ const p=sim.player; p.p=[x,y,z]; p.yaw=yaw; p.gy=y; if(o.crouch!==undefined){p.crouch=o.crouch;p.c=o.crouch?1:0;} view.cam.yaw=o.cam??yaw; view.cam.pitch=o.pitch??.1; view.ward.y=null; view.cam.piv=null; view.follow(.5,{snap:true}); };
+ window.shot=c=>{ if(c.js) eval(c.js); view.draw(W/H); kit.R.g.gl.finish(); return {draws:kit.R.stats.draws,tris:Math.round(kit.R.stats.tris),st:sim.player.state,expo:+sim.player.expo.toFixed(2)}; };
+ start(); window.ready=1; }catch(e){ window.err=String(e.stack||e); console.error(e); }
+</script>
