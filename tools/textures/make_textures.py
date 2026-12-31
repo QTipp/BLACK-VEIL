@@ -111,7 +111,7 @@ def rack(n=512):
 def louver(n=512):
     y, x = yy_xx(n); u = (y * 8) % 1; h = np.where(u < .7, u / .7, (1 - u) / .3); f = spec(n, .8, 820, 20); g = .22 + h * .5 + f * .03 - (u > .72) * .3; save('S11', tint(np.clip(g, 0, 1), (.03, .032, .035), (.215, .22, .23)), h * 14, np.clip(.5 + f * .04, .1, 1), .6)
 def dish(n=512):  # riveted aluminium panels
-    y, x = yy_xx(n); j = np.maximum(seam(x * 1, .012), seam(y * 1, .012)); j2 = np.maximum(seam(x * 2, .006), seam(y * 3, .006)); big = spec(n, 2.1, 840, 1, 10); mid = spec(n, 1.4, 841, 6, 80); drip = nz(spec(n, 1.6, 843, 1, 40, ax=.06, ay=1)); g = .56 + big * .1 + mid * .04 - sm(drip, .55, .95) * .2 - j * .36 - j2 * .14; save('S12', tint(np.clip(g, 0, 1), (.20, .215, .23), (.55, .57, .59)), -j * 4 - j2 * 1.5, np.clip(.42 + mid * .05 + sm(drip, .5, 1) * .15, .1, 1), .5)
+    y, x = yy_xx(n); j = np.maximum(seam(x * 1, .012), seam(y * 1, .012)); j2 = np.maximum(seam(x * 2, .006), seam(y * 3, .006)); big = spec(n, 2.1, 840, 1, 10); mid = spec(n, 1.4, 841, 6, 80); drip = nz(spec(n, 1.6, 843, 1, 40, ax=.06, ay=1)); g = .56 + big * .035 + mid * .02 - sm(drip, .55, .95) * .07 - j * .30 - j2 * .08; save('S12', tint(np.clip(g, 0, 1), (.20, .215, .23), (.55, .57, .59)), -j * 4 - j2 * 1.5, np.clip(.42 + mid * .05 + sm(drip, .5, 1) * .15, .1, 1), .5)
 def carpet(): simple('S13', 860, (.028, .031, .037), (.10, .108, .124), .95, grain=1.5, ns=.6, big_=.05)
 def bark(n=512):
     g = spec(n, 1.5, 880, 2, 120, ax=.35, ay=2.0); r2 = np.abs(g); f = spec(n, .6, 881, 30); save('S14', tint(np.clip(.2 + r2 * .35 + f * .05, 0, 1), (.022, .018, .015), (.145, .115, .09)), r2 * 4 + f * .5, np.clip(.86 - r2 * .05, 0, 1), .6)

@@ -1,6 +1,6 @@
 // MISSION 01 – builds the Prague relay station.
 import { Kit, V, rng } from './kit.mjs';
-import * as P from './props.mjs';
+import * as P from './props.mjs'; import { gear, titleRoof, room } from './scenes.mjs';
 import { DOORS, ARCHES, CIRCUITS, CCTV, LADDER, TERMINAL, FUSE, EXTRACT, UP } from '../../src/missions/m01/layout.js';
 const { WARM, AMBER, TUNG, COOL, decal, floorDecal } = P; const PI = Math.PI, H = PI / 2;
 
@@ -30,6 +30,7 @@ export function buildM01() {
   Z('alleyB', [[12.8, -1, -28, 21.5, 8, -14]]);
   Z('terrace', [[12.8, -1, -45, 27, 8, -28]]);
   Z('roofs', [[-7, 3.4, -45, 14, 30, 4]]);
+  Z('title', [[-620, -90, -240, -290, 160, 240]]); Z('room', [[-206, -1, -6, -194, 5, 6]], { indoor: 1 });
   Z('far', [[-1e4, -1e4, -1e4, 1e4, 1e4, 1e4]]);
 
   // ---- light groups --------------------------------------------------------------------------------
@@ -38,7 +39,7 @@ export function buildM01() {
   G('lock1', WARM); G('lock2', WARM); G('hall1', WARM); G('hall2', WARM); G('hall3', WARM); G('hall4', WARM);
   G('mnt1', TUNG); G('mnt2', TUNG); G('mnt3', TUNG); G('mntC', COOL); G('fuse', WARM); G('alley1', TUNG); G('alley2', TUNG); G('alley3', TUNG); G('load', WARM);
   G('terr1', TUNG); G('terr2', TUNG); G('srvC', COOL); G('srvD', WARM); G('srvT', WARM); G('off1', WARM); G('off2', WARM); G('offD', TUNG); G('upp', WARM);
-  G('fixW', WARM, { fixed: 1 }); G('fixC', COOL, { fixed: 1 }); G('fixB', [.38, .62, 1], { fixed: 1 }); G('scr', [.55, .75, 1], { fixed: 1 });
+  G('fixW', WARM, { fixed: 1 }); G('fixC', COOL, { fixed: 1 }); G('fixB', [.38, .62, 1], { fixed: 1 }); G('scr', [.55, .75, 1], { fixed: 1 }); G('titL', WARM, { fixed: 1 }); G('rmLamp', TUNG); G('rmStreet', [1, .50, .16]); G('rmScr', [.62, .78, 1]);
 
   // ---- architecture helpers --------------------------------------------------------------------------
   const wx = (z, x0, x1, y0, y1, o = {}) => k.wall(x0, z, x1, z, y0, y1, o.t || .4, { ...o, openings: (o.op || []).map(a => [a[0] - x0, a[1] - x0, a[2], a[3]]) });
@@ -307,6 +308,7 @@ export function buildM01() {
   // ================= DYNAMIC OBJECTS ===================================================================================================
   k.object('dish', () => P.dishReflector(k, 10.5)); k.object('cctv', () => P.cctvHead(k)); k.object('cctvLed', () => P.cctvLed(k)); k.object('lockerDoor', () => { k.at(.22, 0, -.009, () => P.lockerDoor(k, .46, 2.0, 0)); k.at(.22, 0, -.009, PI, () => P.lockerDoor(k, .46, 2.0, -.018)); });
   k.object('screenOn', () => P.terminalScreen(k, true)); k.object('screenOff', () => P.terminalScreen(k, false)); k.object('beacon', () => { k.push({ mat: 'emissive', tint: [1, .1, .06], emis: 14, group: -1 }); k.sphere([0, 0, 0], .3, 8, 6); k.pop(); }); k.object('intel', () => { k.push({ mat: 'plain', tint: [.62, .52, .36] }); k.bbox(0, 0, 0, .24, .014, .32, .003); k.set({ tint: [.8, .78, .72] }); k.at(.012, .013, .008, .06, () => k.bbox(0, 0, 0, .21, .004, .29, .001)); k.pop(); decal(k, 'paper1', [.012, .0175, .008], [1, 0, 0], [0, 0, -1], .2, .28, { nu: 1, nv: 1 }); }); k.object('keycard', () => { k.push({ mat: 'plain', tint: [.75, .78, .8] }); k.bbox(0, 0, 0, .086, .004, .054, .001); k.set({ tint: [1, .45, .05] }); k.box(-.043, .0041, -.018, .043, .0045, -.006, 'Y'); k.pop(); });
+  titleRoof(k); room(k); gear(k);
   k.marker('openLockerDoor', [9.3 - .23, 0, -7.74]);
   return k;
 }
