@@ -147,14 +147,33 @@ uniform vec4 uKey; uniform mat4 uKeyM;
 #ifdef KEYSH
 uniform sampler2DShadow uKeyMap; float keySelf(vec3 p){ vec4 q=uKeyM*vec4(p,1.); if(q.w<=0.) return 1.; q.xyz/=q.w; if(abs(q.x)>.98||abs(q.y)>.98||q.z>1.) return 1.; vec3 s=q.xyz*.5+.5; float e=1./1024.; float v=texture(uKeyMap,s); v+=texture(uKeyMap,s+vec3(e*1.4,e*.7,0)); v+=texture(uKeyMap,s+vec3(-e*.7,e*1.4,0)); v+=texture(uKeyMap,s+vec3(-e*1.4,-e*.7,0)); v+=texture(uKeyMap,s+vec3(e*.7,-e*1.4,0)); return v*.2; }
 #endif
+#ifdef FACE
+vec3 gT; float gHair;
+#endif
 vec3 probeShade(vec3 P, vec3 n, vec3 V, vec3 alb, float rough, float F0, float ao, samplerCube env, float wet){
  float nv=sat(dot(n,V)); float fr=F0+(1.-F0)*pow(1.-nv,5.)*(1.-rough*.7); float ad=length(uAmbD); vec3 amb=uAmb*.82*max(0.,1.+(ad>.001?dot(n,uAmbD)*1.5:0.))*ao; vec3 col=alb*amb; vec3 li=amb;
  for(int i=0;i<4;i++){ vec3 C=uPC[i]; if(C.r+C.g+C.b<.0004) continue; vec3 D=uPL[i].xyz; float dl=uPL[i].w; float nd=dot(n,D); float sh=1.;
  #ifdef KEYSH
   if(i==0 && uKey.z>0.) sh=mix(1.,keySelf(P+n*.022),uKey.z);
  #endif
-  float w=mix(.55+.45*nd, sat(nd)*1.9, dl)*sh; col+=alb*C*max(0.,w)*mix(ao,1.,.5); vec3 H=normalize(D+V); float s=min(ggx(sat(dot(n,H)),max(rough,.16)),14.)*sat(nd*1.2+.08)*dl; col+=C*s*(fr*.45+F0*.45)*sh; li+=C*.35; float rim=pow(1.-nv,3.)*sat(dot(n,D)*.7+.42); col+=C*rim*uRim*(.05+.16*wet)*sh; }
- vec3 R=reflect(-V,n); col+=textureLod(env,R,rough*5.5).rgb*fr*.7*sat(dot(li,vec3(.4))*2.+.18)*ao; return col; }
+  vec3 H=normalize(D+V);
+ #ifdef FACE
+  vec3 wr=mix(vec3(.30,.20,.16),vec3(.28),gHair); vec3 W=mix(vec3(.55+.45*nd),clamp((nd+wr)/(1.+wr),0.,1.)*mix(vec3(1.70,1.78,1.81),vec3(1.78),gHair),dl)*mix(sh,1.,.06); col+=alb*C*W*mix(ao,1.,.35); float s;
+  if(gHair>.5){ float th=dot(gT,H), sn=sqrt(max(0.,1.-th*th)); s=(pow(sn,60.)*.13+pow(sn,14.)*.05)*sat(nd*.6+.45)*dl; col+=C*s*mix(vec3(.10),alb*5.,.8)*sh*ao; }
+  else { s=min(ggx(sat(dot(n,H)),max(rough,.10)),22.)*sat(nd*1.2+.05)*dl; col+=C*s*(fr*.45+F0*.45)*sh*ao; }
+ #else
+  float w=mix(.55+.45*nd, sat(nd)*1.9, dl)*sh; col+=alb*C*max(0.,w)*mix(ao,1.,.5); float s=min(ggx(sat(dot(n,H)),max(rough,.16)),14.)*sat(nd*1.2+.08)*dl; col+=C*s*(fr*.45+F0*.45)*sh;
+ #endif
+  li+=C*.35; float rim=pow(1.-nv,3.)*sat(dot(n,D)*.7+.42); 
+ #ifdef FACE
+  rim*=mix(.30,.10,gHair);
+ #endif
+  col+=C*rim*uRim*(.022+.13*wet)*sh*ao; }
+ vec3 R=reflect(-V,n);
+#ifdef FACE
+ fr*=1.-.92*gHair;
+#endif
+ col+=textureLod(env,R,rough*5.5).rgb*fr*.7*sat(dot(li,vec3(.4))*2.+.18)*ao; return col; }
 `;
 export const DYN_VS = `
 layout(location=0) in vec3 aPos; layout(location=1) in vec4 aNrm; layout(location=2) in vec4 aTan; layout(location=3) in vec4 aUv; layout(location=4) in vec4 aCol; layout(location=5) in vec4 aMisc;

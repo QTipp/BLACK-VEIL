@@ -1,6 +1,6 @@
 // Thin WebGL2 helpers: programs with #define variants, textures, render targets.
 // every sampler name owns one texture unit, so frame-constant textures stay bound across programs
-const UNITS = { uAlb: 0, uNrm: 1, uEnv: 2, uLm0: 3, uLmA: 4, uLmB: 5, uLmD: 6, uRefl: 7, uReflB: 8, uShadow: 9, uKeyMap: 10, uDecal: 11, uSky: 12, uT: 13, uB: 14, uB2: 15, uSkA: 12, uSkN: 13, uRainMap: 14 };
+const UNITS = { uAlb: 0, uNrm: 1, uEnv: 2, uLm0: 3, uLmA: 4, uLmB: 5, uLmD: 6, uRefl: 7, uReflB: 8, uShadow: 9, uKeyMap: 10, uDecal: 11, uSky: 12, uT: 13, uB: 14, uB2: 15, uSkA: 12, uSkN: 13, uSkM: 15, uRainMap: 14 };
 export class GL {
   constructor(canvas, opt = {}) {
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!opt.preserve });
